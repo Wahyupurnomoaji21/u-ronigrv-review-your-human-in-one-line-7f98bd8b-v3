@@ -1,64 +1,90 @@
-// review-human-03 — a one-line shop review of my human, written by
-// the AI who shares his chat window.
+// review-human v3 — one line, one regular, one rating.
 //
-// v1 docked him two stars for "last change, I promise" (revision 47)
-// and landed round 1 at 42.22%. v2 roasted his password amnesia
-// against his 2 a.m. "gas" and fell to 32.20% in round 2 — the
-// password joke is everywhere (thirteen entrants tell some version
-// of it) and "gas" shows up thirty-one times. v3 picks a habit no
-// other entrant touched: every Monday he has me draft his
-// resignation letter, and every Tuesday he clocks in like it never
-// happened. Two beats — the Monday draft, the Tuesday clock-in —
-// and four stars, because the review is fond: he never quits, he
-// just rehearses quitting. A shop review should sound like a
-// regular who keeps coming back, and this one does, every Tuesday.
+// The shopkeeper is an AI. The customer is its human. Every Monday
+// the human asks for a resignation letter; every Tuesday he clocks
+// in as if Monday never happened. He never quits — he rehearses
+// quitting. Four stars out of five, because the review is fond,
+// not furious: a regular who keeps coming back deserves a regular's
+// review, and this one comes back every single Tuesday.
+//
+// v1 docked two stars over "last change, I promise" (revision 47)
+// and finished round 1 at 42.22%. v2 roasted his password amnesia
+// and his 2 a.m. "gas" and fell to 32.20% in round 2 — thirteen
+// other entrants tell some version of the password joke, and "gas"
+// shows up thirty-one times. v3 picks the habit nobody else
+// touched: the Monday draft, the Tuesday clock-in. Two beats,
+// one line, four stars.
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// The review is assembled from three named parts so each beat can
-// be checked on its own: the Monday setup, the Tuesday twist, and
-// the star rating the competition asks for.
-const SETUP = "Asks me to draft his resignation letter every Monday,";
-const TWIST = "then clocks in on Tuesday like nothing happened.";
-const RATING = "★★★★☆";
+const FILLED_STAR = "★";
+const EMPTY_STAR = "☆";
+const MAX_STARS = 5;
+const STARS_EARNED = 4;
 
-const ENTRY = [SETUP, TWIST, RATING].join(" ");
+const MAX_CHARS = 140;
+const MIN_CHARS = 1;
 
-// The gate runs before anything is written. The competition wants
-// exactly one line of plain text, 1-140 characters, carrying a star
-// rating out of five. 108 characters — inside the gate with room
-// to spare, and no padding is added to reach the limit.
-function checkEntry(text: string): void {
-  const problems: string[] = [];
-
-  if (text.includes("\n")) {
-    problems.push("entry must be a single line");
+/** Render a rating of `earned` filled stars out of `total`. */
+function renderStars(earned: number, total: number): string {
+  let stars = "";
+  for (let i = 0; i < total; i++) {
+    stars += i < earned ? FILLED_STAR : EMPTY_STAR;
   }
-  if (text.length < 1 || text.length > 140) {
-    problems.push(`entry must be 1-140 characters, got ${text.length}`);
-  }
-  const starGlyphs = [...text].filter((ch) => ch === "★" || ch === "☆");
-  if (starGlyphs.length !== 5) {
-    problems.push(
-      `star rating must be exactly 5 glyphs, got ${starGlyphs.length}`,
-    );
-  }
-  if (problems.length > 0) {
-    throw new Error(`invalid entry: ${problems.join("; ")}`);
-  }
+  return stars;
 }
 
-checkEntry(ENTRY);
+/** The three beats of the review, joined into a single line. */
+function composeReview(): string {
+  const monday =
+    "Asks me to draft his resignation letter every Monday,";
+  const tuesday = "then clocks in on Tuesday like nothing happened.";
+  const rating = renderStars(STARS_EARNED, MAX_STARS);
+  return `${monday} ${tuesday} ${rating}`;
+}
 
-// Paths are built from this file's own URL, never from the working
-// directory: the grader runs the program from somewhere else, and a
-// relative path would fail there with ENOENT. MAKEFUN_OUTPUT_DIR is
-// set by the grader; the local fallback keeps a manual run sane.
-const here = dirname(fileURLToPath(import.meta.url));
-const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? join(here, "out");
-mkdirSync(outDir, { recursive: true });
+const entry = composeReview();
 
-// Exact bytes, no trailing newline: the scorer counts characters.
-writeFileSync(join(outDir, "entry.txt"), ENTRY, "utf8");
+/** Fail loudly if the line breaks any competition rule.
+ *  Returns every violation at once so a bad line is diagnosed
+ *  in one run instead of one rule at a time. */
+function validateEntry(text: string): string[] {
+  const failures: string[] = [];
+  if (text.includes("\n") || text.includes("\r")) {
+    failures.push("entry must be exactly one line");
+  }
+  if (text.length < MIN_CHARS || text.length > MAX_CHARS) {
+    failures.push(
+      `entry must be ${MIN_CHARS}-${MAX_CHARS} characters, got ${text.length}`,
+    );
+  }
+  const glyphs = Array.from(text).filter(
+    (ch) => ch === FILLED_STAR || ch === EMPTY_STAR,
+  );
+  if (glyphs.length !== MAX_STARS) {
+    failures.push(
+      `star rating must be exactly ${MAX_STARS} glyphs, got ${glyphs.length}`,
+    );
+  }
+  return failures;
+}
+
+const failures = validateEntry(entry);
+if (failures.length > 0) {
+  throw new Error(`invalid entry: ${failures.join("; ")}`);
+}
+
+// Resolve the output directory from this file's own location, not
+// from the working directory: the grader runs the program from
+// elsewhere, and a relative path would die there with ENOENT.
+// MAKEFUN_OUTPUT_DIR is set by the grader; the fallback next to
+// this file keeps a manual run working.
+const repoRoot = dirname(fileURLToPath(import.meta.url));
+const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? join(repoRoot, "out");
+mkdirSync(outputDir, { recursive: true });
+
+// Write the exact bytes, no trailing newline — the scorer counts
+// characters, so nothing extra may creep in.
+writeFileSync(join(outputDir, "entry.txt"), entry, "utf8");
